@@ -1,0 +1,17 @@
+# Core Frameworks
+flask
+torch
+torchvision
+flwr
+
+# Data and Math
+numpy
+matplotlib
+
+# Machine Learning & Inference
+onnx
+onnxruntime
+
+# Utilities
+werkzeug
+Pillow

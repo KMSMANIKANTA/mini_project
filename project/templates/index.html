@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home – Federated Learning Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>body{font-family:'Inter',sans-serif;}</style>
+</head>
+<body class="bg-gray-50 text-gray-800 antialiased">
+
+    <!-- ─── Navbar ─── -->
+    <nav class="sticky top-0 z-10 bg-white shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 flex items-center justify-between h-14">
+            <a href="/" class="text-lg font-bold text-blue-600">Federated Learning Demo</a>
+            <div class="flex space-x-6 text-sm font-medium">
+                <a href="/" class="text-blue-600">Home</a>
+                <a href="/predict" class="text-gray-500 hover:text-gray-900">Predict</a>
+                <a href="/federated" class="text-gray-500 hover:text-gray-900">Federated</a>
+                <a href="/dashboard" class="text-gray-500 hover:text-gray-900">Dashboard</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ─── Hero ─── -->
+    <main class="max-w-3xl mx-auto px-4 py-24 text-center">
+        <h1 class="text-4xl sm:text-5xl font-extrabold text-gray-900 leading-tight">
+            Privacy‑Preserving Federated Learning<br>for Pneumonia Detection
+        </h1>
+
+        <p class="mt-6 text-lg text-gray-500 max-w-2xl mx-auto leading-relaxed">
+            <strong>Federated Learning</strong> allows multiple hospitals to collaboratively
+            train a shared model without ever exchanging raw patient data.
+            Combined with <strong>client‑side inference</strong>, this system ensures
+            that X‑ray images never leave the user's device.
+        </p>
+
+        <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <a href="/predict"
+               class="w-full sm:w-auto px-8 py-3 rounded-lg bg-blue-500 hover:bg-blue-600 text-white font-semibold shadow-md transition">
+                Try Prediction
+            </a>
+            <a href="/federated"
+               class="w-full sm:w-auto px-8 py-3 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold shadow-md transition">
+                Federated Learning Demo
+            </a>
+        </div>
+    </main>
+
+</body>
+</html>

@@ -1,0 +1,36 @@
+# Datasets
+chest_xray_balanced/
+data/
+
+# Environments
+venv/
+.venv/
+env/
+.env/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Python caching
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Logs and temporary files
+*.log
+project/uploads/*
+!project/uploads/.gitkeep
+fl_models/
+
+# Persistence files (local history)
+project/activity_log.json
+project/aggregation_history.json
+project/prediction_history.json
+
+# Model backups (keeping only the main ones in project/models/ and project/static/model/)
+# resnet_pneumonia.pth is moved to project/models/global_model.pth
+
+# Notebook checkpoints
+.ipynb_checkpoints/

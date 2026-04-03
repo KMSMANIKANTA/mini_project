@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aggregation Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>body{font-family:'Inter',sans-serif;}</style>
+</head>
+<body class="bg-gray-50 text-gray-800 antialiased">
+
+    <!-- ─── Navbar ─── -->
+    <nav class="sticky top-0 z-10 bg-white shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 flex items-center justify-between h-14">
+            <a href="/" class="text-lg font-bold text-blue-600">Federated Learning Demo</a>
+            <div class="flex space-x-6 text-sm font-medium">
+                <a href="/" class="text-gray-500 hover:text-gray-900">Home</a>
+                <a href="/predict" class="text-gray-500 hover:text-gray-900">Predict</a>
+                <a href="/federated" class="text-gray-500 hover:text-gray-900">Federated</a>
+                <a href="/dashboard" class="text-blue-600">Dashboard</a>
+            </div>
+        </div>
+    </nav>
+
+    <header class="max-w-6xl mx-auto px-4 pt-10 pb-2 text-center">
+        <h1 class="text-3xl font-extrabold text-gray-900">Aggregation Dashboard</h1>
+        <p class="mt-2 text-gray-500">Visual proof that weights change — graphs, stats, and full algorithm breakdown.</p>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 pb-16 space-y-8 mt-6">
+
+        <!-- ═══ Row 1: Summary Stats ═══ -->
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div class="bg-white rounded-xl shadow-md p-5 text-center">
+                <p class="text-xs uppercase tracking-wide text-gray-400 font-semibold">Total Rounds</p>
+                <p id="stat-rounds" class="mt-1 text-3xl font-extrabold text-blue-600">0</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-5 text-center">
+                <p class="text-xs uppercase tracking-wide text-gray-400 font-semibold">Clients (latest)</p>
+                <p id="stat-clients" class="mt-1 text-3xl font-extrabold text-green-600">–</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-5 text-center">
+                <p class="text-xs uppercase tracking-wide text-gray-400 font-semibold">Model Size</p>
+                <p id="stat-model-size" class="mt-1 text-3xl font-extrabold text-indigo-600">–</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-5 text-center">
+                <p class="text-xs uppercase tracking-wide text-gray-400 font-semibold">Weight Drift</p>
+                <p id="stat-drift" class="mt-1 text-3xl font-extrabold text-red-500">–</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-5 text-center">
+                <p class="text-xs uppercase tracking-wide text-gray-400 font-semibold">Pending Uploads</p>
+                <p id="stat-pending" class="mt-1 text-3xl font-extrabold text-orange-500">0</p>
+            </div>
+        </div>
+
+        <!-- ═══ Row 1b: Prediction Stats ═══ -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-white rounded-xl shadow-md p-5 text-center">
+                <p class="text-xs uppercase tracking-wide text-gray-400 font-semibold">Total Predictions</p>
+                <p id="stat-preds" class="mt-1 text-3xl font-extrabold text-blue-600">0</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-5 text-center">
+                <p class="text-xs uppercase tracking-wide text-gray-400 font-semibold">Pneumonia Detected</p>
+                <p id="stat-pneumonia" class="mt-1 text-3xl font-extrabold text-red-500">0</p>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-5 text-center">
+                <p class="text-xs uppercase tracking-wide text-gray-400 font-semibold">Normal Detected</p>
+                <p id="stat-normal" class="mt-1 text-3xl font-extrabold text-green-600">0</p>
+            </div>
+        </div>
+
+        <!-- ═══ Row 1c: Prediction Breakdown Chart + Recent Predictions ═══ -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <section class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-900 mb-4">Prediction Breakdown</h2>
+                <div class="flex items-center justify-center" style="height:220px;"><canvas id="chart-preds"></canvas></div>
+                <p class="text-xs text-gray-400 mt-2 text-center">Distribution of Normal vs Pneumonia predictions (client-side inference).</p>
+            </section>
+            <section class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-900 mb-4">Recent Predictions (Last 10)</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50 text-xs uppercase text-gray-500">
+                            <tr>
+                                <th class="px-3 py-2">#</th>
+                                <th class="px-3 py-2">Time</th>
+                                <th class="px-3 py-2">Result</th>
+                                <th class="px-3 py-2">Confidence</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pred-tbody" class="divide-y divide-gray-100">
+                            <tr><td colspan="4" class="px-3 py-3 text-center text-gray-400 italic text-xs">No predictions yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- ═══ Row 2: Main Charts ═══ -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <section class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-900 mb-4">Clients per Round</h2>
+                <div style="height:240px;"><canvas id="chart-clients"></canvas></div>
+            </section>
+            <section class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-900 mb-4">Total Weight Drift per Round</h2>
+                <div style="height:240px;"><canvas id="chart-drift"></canvas></div>
+                <p class="text-xs text-gray-400 mt-2">L2 norm of weight change vs previous global model. Proves weights are actually updating.</p>
+            </section>
+        </div>
+
+        <!-- ═══ Row 3: Weight Analysis Charts ═══ -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <section class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-900 mb-2">Per-Layer Weight Change (Latest Round)</h2>
+                <p class="text-xs text-gray-400 mb-4">L2 distance between old and new weights for each layer — shows which layers changed the most.</p>
+                <div style="height:300px;"><canvas id="chart-layer-drift"></canvas></div>
+            </section>
+            <section class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-900 mb-2">Client Divergence (Latest Round)</h2>
+                <p class="text-xs text-gray-400 mb-4">How different each client's weights were from the averaged result — shows data heterogeneity.</p>
+                <div style="height:300px;"><canvas id="chart-client-div"></canvas></div>
+            </section>
+        </div>
+
+        <!-- ═══ Row 4: Layer Stats Table (Latest Round) ═══ -->
+        <section class="bg-white rounded-xl shadow-md p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">Layer-wise Weight Statistics (Latest Round)</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-gray-50 text-xs uppercase text-gray-500">
+                        <tr>
+                            <th class="px-3 py-3">Layer</th>
+                            <th class="px-3 py-3">Shape</th>
+                            <th class="px-3 py-3">Mean</th>
+                            <th class="px-3 py-3">Std</th>
+                            <th class="px-3 py-3">Min</th>
+                            <th class="px-3 py-3">Max</th>
+                        </tr>
+                    </thead>
+                    <tbody id="layer-tbody" class="divide-y divide-gray-100 font-mono text-xs">
+                        <tr><td colspan="6" class="px-3 py-4 text-center text-gray-400 italic">No data yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ═══ Row 5: Aggregation History Table ═══ -->
+        <section class="bg-white rounded-xl shadow-md p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">Aggregation History</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-gray-50 text-xs uppercase text-gray-500">
+                        <tr>
+                            <th class="px-4 py-3">Round</th>
+                            <th class="px-4 py-3">Timestamp</th>
+                            <th class="px-4 py-3">Clients</th>
+                            <th class="px-4 py-3">Layers</th>
+                            <th class="px-4 py-3">Size</th>
+                            <th class="px-4 py-3">Drift</th>
+                            <th class="px-4 py-3">Files</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-tbody" class="divide-y divide-gray-100">
+                        <tr><td colspan="7" class="px-4 py-4 text-center text-gray-400 italic">No rounds yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ═══ Row 6: FedAvg Algorithm ═══ -->
+        <section class="bg-white rounded-xl shadow-md p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">How FedAvg Works</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Left: Workflow -->
+                <div class="space-y-4">
+                    <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Workflow</h3>
+                    <div class="flex items-start gap-3">
+                        <div class="flex-shrink-0 w-8 h-8 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center font-bold text-sm">1</div>
+                        <div><p class="font-medium text-gray-800">Server distributes global model</p><p class="text-sm text-gray-500">Clients download <code class="bg-gray-100 px-1 rounded text-xs">global_model.pth</code>.</p></div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <div class="flex-shrink-0 w-8 h-8 bg-green-100 text-green-700 rounded-full flex items-center justify-center font-bold text-sm">2</div>
+                        <div><p class="font-medium text-gray-800">Clients train locally</p><p class="text-sm text-gray-500">Each trains on private data (e.g., local chest X-rays) without sharing raw images.</p></div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <div class="flex-shrink-0 w-8 h-8 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center font-bold text-sm">3</div>
+                        <div><p class="font-medium text-gray-800">Clients upload trained weights</p><p class="text-sm text-gray-500">Only model parameters are sent — never raw data.</p></div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <div class="flex-shrink-0 w-8 h-8 bg-purple-100 text-purple-700 rounded-full flex items-center justify-center font-bold text-sm">4</div>
+                        <div><p class="font-medium text-gray-800">Server runs FedAvg</p><p class="text-sm text-gray-500">Element-wise average of all client weight tensors → new global model.</p></div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <div class="flex-shrink-0 w-8 h-8 bg-orange-100 text-orange-700 rounded-full flex items-center justify-center font-bold text-sm">5</div>
+                        <div><p class="font-medium text-gray-800">Repeat</p><p class="text-sm text-gray-500">Each round improves the global model collaboratively.</p></div>
+                    </div>
+                </div>
+                <!-- Right: Math + Details -->
+                <div class="space-y-5">
+                    <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Mathematical Formula</h3>
+                    <div class="bg-gray-50 border rounded-lg p-4">
+                        <p class="text-sm text-gray-600 mb-3">Given <em>K</em> clients producing weight tensors <em>w<sub>k</sub></em>:</p>
+                        <div class="bg-white rounded-lg p-4 text-center border">
+                            <p class="text-lg font-mono text-gray-800">w<sub>global</sub> = <span class="text-blue-600 font-bold">1/K</span> × Σ<sub>k=1..K</sub> w<sub>k</sub></p>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-3">Element-wise average across all weight tensors. Each layer is averaged independently.</p>
+                    </div>
+                    <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide">Key Properties</h3>
+                    <div class="space-y-2">
+                        <div class="flex items-start gap-2"><span class="text-green-500 mt-0.5">✓</span><p class="text-sm text-gray-600"><strong>Privacy:</strong> Raw data never leaves the client.</p></div>
+                        <div class="flex items-start gap-2"><span class="text-green-500 mt-0.5">✓</span><p class="text-sm text-gray-600"><strong>Equal weighting:</strong> Each client contributes equally.</p></div>
+                        <div class="flex items-start gap-2"><span class="text-green-500 mt-0.5">✓</span><p class="text-sm text-gray-600"><strong>Architecture consistency:</strong> All clients use ResNet-18 (2 classes).</p></div>
+                        <div class="flex items-start gap-2"><span class="text-green-500 mt-0.5">✓</span><p class="text-sm text-gray-600"><strong>CPU-only:</strong> No GPU required on the server.</p></div>
+                    </div>
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <p class="text-sm text-blue-800"><strong>Ref:</strong> McMahan et al., "Communication-Efficient Learning of Deep Networks from Decentralized Data" (AISTATS 2017)</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ═══ Row 7: Activity Log ═══ -->
+        <section class="bg-white rounded-xl shadow-md p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-3">Activity Log</h2>
+            <div id="log-box" class="bg-gray-50 border rounded-lg p-3 text-xs font-mono text-gray-600 h-36 overflow-y-auto">No activity yet.</div>
+        </section>
+    </main>
+
+    <script>
+    /* ═══════ Chart instances ═══════ */
+    let clientsChart, driftChart, layerDriftChart, clientDivChart, predsChart;
+
+    function initCharts() {
+        clientsChart = new Chart(document.getElementById('chart-clients'), {
+            type:'bar',
+            data:{labels:[],datasets:[{label:'Clients',data:[],backgroundColor:'rgba(59,130,246,0.6)',borderColor:'rgba(59,130,246,1)',borderWidth:1,borderRadius:6}]},
+            options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,ticks:{stepSize:1},title:{display:true,text:'Clients'}},x:{title:{display:true,text:'Round'}}},plugins:{legend:{display:false}}}
+        });
+
+        driftChart = new Chart(document.getElementById('chart-drift'), {
+            type:'line',
+            data:{labels:[],datasets:[{label:'Total Drift (L2)',data:[],borderColor:'rgba(239,68,68,1)',backgroundColor:'rgba(239,68,68,0.1)',fill:true,tension:0.3,pointRadius:5,pointBackgroundColor:'rgba(239,68,68,1)'}]},
+            options:{responsive:true,maintainAspectRatio:false,scales:{y:{title:{display:true,text:'L2 Norm'}},x:{title:{display:true,text:'Round'}}},plugins:{legend:{display:false}}}
+        });
+
+        layerDriftChart = new Chart(document.getElementById('chart-layer-drift'), {
+            type:'bar',
+            data:{labels:[],datasets:[{label:'L2 Change',data:[],backgroundColor:'rgba(99,102,241,0.6)',borderColor:'rgba(99,102,241,1)',borderWidth:1,borderRadius:4}]},
+            options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',scales:{x:{title:{display:true,text:'L2 Distance'}},y:{ticks:{font:{size:9}}}},plugins:{legend:{display:false}}}
+        });
+
+        clientDivChart = new Chart(document.getElementById('chart-client-div'), {
+            type:'bar',
+            data:{labels:[],datasets:[{label:'Divergence',data:[],backgroundColor:['rgba(34,197,94,0.6)','rgba(59,130,246,0.6)','rgba(249,115,22,0.6)','rgba(168,85,247,0.6)','rgba(236,72,153,0.6)'],borderWidth:1,borderRadius:6}]},
+            options:{responsive:true,maintainAspectRatio:false,scales:{y:{title:{display:true,text:'L2 Divergence'}},x:{title:{display:true,text:'Client'}}},plugins:{legend:{display:false}}}
+        });
+
+        predsChart = new Chart(document.getElementById('chart-preds'), {
+            type:'doughnut',
+            data:{labels:['Normal','Pneumonia'],datasets:[{data:[0,0],backgroundColor:['rgba(34,197,94,0.7)','rgba(239,68,68,0.7)'],borderColor:['rgba(34,197,94,1)','rgba(239,68,68,1)'],borderWidth:2}]},
+            options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}
+        });
+    }
+
+    /* ═══════ Load & render ═══════ */
+    /* ═══════ Load & render ═══════ */
+    async function loadDashboard() {
+        try {
+            const res = await fetch('/api/dashboard-stats');
+            if (!res.ok) throw new Error('API fetch failed');
+            const d = await res.json();
+
+            // Stat cards (Top Row)
+            document.getElementById('stat-rounds').textContent = d.total_rounds || 0;
+            document.getElementById('stat-pending').textContent = d.current_uploads || 0;
+
+            const latest = (d.history && d.history.length) ? d.history[d.history.length - 1] : null;
+            document.getElementById('stat-clients').textContent = latest ? latest.num_clients : '–';
+            document.getElementById('stat-model-size').textContent = d.model_exists ? d.model_size_kb + ' KB' : '–';
+            document.getElementById('stat-drift').textContent = (latest && latest.total_drift !== undefined) ? latest.total_drift.toFixed(2) : '–';
+
+            // Chart 1: Clients per round
+            clientsChart.data.labels = d.history.map(h => 'R' + h.round);
+            clientsChart.data.datasets[0].data = d.history.map(h => h.num_clients);
+            clientsChart.update();
+
+            // Chart 2: Total drift per round
+            driftChart.data.labels = d.history.map(h => 'R' + h.round);
+            driftChart.data.datasets[0].data = d.history.map(h => h.total_drift || 0);
+            driftChart.update();
+
+            // Chart 3: Per-layer drift (latest round)
+            if (latest && latest.weight_drift && latest.weight_drift.length) {
+                const wd = latest.weight_drift;
+                layerDriftChart.data.labels = wd.map(w => w.layer.length > 25 ? '..' + w.layer.slice(-23) : w.layer);
+                layerDriftChart.data.datasets[0].data = wd.map(w => w.l2_change);
+                layerDriftChart.update();
+            } else {
+                layerDriftChart.data.labels = [];
+                layerDriftChart.data.datasets[0].data = [];
+                layerDriftChart.update();
+            }
+
+            // Chart 4: Client divergence (latest round)
+            if (latest && latest.client_divergence && latest.client_divergence.length) {
+                const cd = latest.client_divergence;
+                clientDivChart.data.labels = cd.map(c => c.client);
+                clientDivChart.data.datasets[0].data = cd.map(c => c.divergence);
+                clientDivChart.update();
+            } else {
+                clientDivChart.data.labels = [];
+                clientDivChart.data.datasets[0].data = [];
+                clientDivChart.update();
+            }
+
+            // Layer stats table
+            const ltb = document.getElementById('layer-tbody');
+            if (latest && latest.layer_stats && latest.layer_stats.length) {
+                ltb.innerHTML = latest.layer_stats.map(l => `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-3 py-2 text-blue-600 font-medium" title="${l.layer}">${l.layer.length > 35 ? '..' + l.layer.slice(-33) : l.layer}</td>
+                        <td class="px-3 py-2 text-gray-500">${JSON.stringify(l.shape)}</td>
+                        <td class="px-3 py-2">${l.mean}</td>
+                        <td class="px-3 py-2">${l.std}</td>
+                        <td class="px-3 py-2 text-green-600">${l.min}</td>
+                        <td class="px-3 py-2 text-red-600">${l.max}</td>
+                    </tr>`).join('');
+            } else {
+                ltb.innerHTML = '<tr><td colspan="6" class="px-3 py-4 text-center text-gray-400 italic">No aggregation data available yet.</td></tr>';
+            }
+
+            // History table
+            const htb = document.getElementById('history-tbody');
+            if (d.history && d.history.length) {
+                htb.innerHTML = d.history.map(h => `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 font-semibold text-blue-600">R${h.round}</td>
+                        <td class="px-4 py-3 text-gray-600">${h.timestamp}</td>
+                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">${h.num_clients}</span></td>
+                        <td class="px-4 py-3 text-gray-600">${h.num_layers}</td>
+                        <td class="px-4 py-3 text-gray-600">${h.model_size_kb} KB</td>
+                        <td class="px-4 py-3 font-mono text-sm ${h.total_drift > 0 ? 'text-red-500' : 'text-gray-400'}">${h.total_drift !== undefined ? h.total_drift : '–'}</td>
+                        <td class="px-4 py-3 text-xs text-gray-500">${h.client_files.join(', ')}</td>
+                    </tr>`).join('');
+            } else {
+                htb.innerHTML = '<tr><td colspan="7" class="px-4 py-4 text-center text-gray-400 italic">No rounds completed yet. Run aggregation in the Federated page.</td></tr>';
+            }
+
+            // Prediction stats summary
+            const ps = d.prediction_summary || {total: 0, pneumonia: 0, normal: 0};
+            document.getElementById('stat-preds').textContent = ps.total;
+            document.getElementById('stat-pneumonia').textContent = ps.pneumonia;
+            document.getElementById('stat-normal').textContent = ps.normal;
+
+            // Prediction doughnut chart
+            predsChart.data.datasets[0].data = [ps.normal, ps.pneumonia];
+            predsChart.update();
+
+            // Recent predictions table (Bottom)
+            const ptb = document.getElementById('pred-tbody');
+            const preds = d.predictions || [];
+            if (preds.length) {
+                ptb.innerHTML = preds.slice(-10).reverse().map(p => {
+                    const isPneu = String(p.label).toLowerCase() === 'pneumonia';
+                    const badge = isPneu ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700';
+                    return `<tr class="hover:bg-gray-50">
+                        <td class="px-3 py-2 text-gray-500 text-xs">${p.id}</td>
+                        <td class="px-3 py-2 text-gray-500 text-xs">${String(p.timestamp).includes(' ') ? p.timestamp.split(' ')[1] : p.timestamp}</td>
+                        <td class="px-3 py-2"><span class="px-2 py-0.5 rounded text-xs font-medium ${badge}">${p.label}</span></td>
+                        <td class="px-3 py-2 text-xs text-gray-600">${p.confidence}%</td>
+                    </tr>`;
+                }).join('');
+            } else {
+                ptb.innerHTML = '<tr><td colspan="4" class="px-3 py-3 text-center text-gray-400 italic text-xs">No local predictions logged yet.</td></tr>';
+            }
+
+            // Activity Logs
+            const lb = document.getElementById('log-box');
+            if (d.logs && d.logs.length) {
+                lb.innerHTML = d.logs.map(l => `<div>${l}</div>`).join('');
+                lb.scrollTop = lb.scrollHeight;
+            } else { lb.innerHTML = '<div class="text-gray-400 italic">No activity recorded yet.</div>'; }
+
+        } catch(e) { console.error('Dashboard refresh error:', e); }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        initCharts();
+        loadDashboard();
+        setInterval(loadDashboard, 5000);
+    });
+    </script>
+</body>
+</html>

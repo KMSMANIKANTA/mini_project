@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Federated Learning Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>body{font-family:'Inter',sans-serif;}</style>
+</head>
+<body class="bg-gray-50 text-gray-800 antialiased">
+
+    <!-- ─── Navbar ─── -->
+    <nav class="sticky top-0 z-10 bg-white shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 flex items-center justify-between h-14">
+            <a href="/" class="text-lg font-bold text-blue-600">Federated Learning Demo</a>
+            <div class="flex space-x-6 text-sm font-medium">
+                <a href="/" class="text-gray-500 hover:text-gray-900">Home</a>
+                <a href="/predict" class="text-gray-500 hover:text-gray-900">Predict</a>
+                <a href="/federated" class="text-blue-600">Federated</a>
+                <a href="/dashboard" class="text-gray-500 hover:text-gray-900">Dashboard</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ─── Page header ─── -->
+    <header class="max-w-4xl mx-auto px-4 pt-10 pb-4 text-center">
+        <h1 class="text-3xl font-extrabold text-gray-900">Federated Server Dashboard</h1>
+        <p class="mt-2 text-gray-500">Manage the global model, client uploads, and aggregation.</p>
+    </header>
+
+    <!-- ─── Content grid ─── -->
+    <main class="max-w-4xl mx-auto px-4 pb-16 space-y-6">
+
+        <!-- Row 1: Download + Upload side by side -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+            <!-- Card 1 — Download Global Model -->
+            <section class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-900 mb-1">Global Model</h2>
+                <p class="text-sm text-gray-500 mb-4">Download the latest aggregated model for local training.</p>
+                <button id="btn-download" onclick="downloadModel()"
+                        class="w-full flex items-center justify-center gap-2 px-4 py-2.5
+                               bg-blue-500 hover:bg-blue-600 text-white font-medium rounded-lg
+                               shadow transition disabled:opacity-50 disabled:cursor-not-allowed">
+                    <svg id="dl-icon" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <svg id="dl-spin" class="hidden animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+                    </svg>
+                    <span id="dl-text">Download Model</span>
+                </button>
+                <p id="dl-status" class="mt-2 text-sm hidden"></p>
+            </section>
+
+            <!-- Card 2 — Upload Client Model -->
+            <section class="bg-white rounded-xl shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-900 mb-1">Upload Client Model</h2>
+                <p class="text-sm text-gray-500 mb-4">Select your locally‑trained .pth or .json file.</p>
+
+                <div class="space-y-3">
+                    <select id="format-select"
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <option value="pth">PyTorch (.pth)</option>
+                        <option value="json">JSON (.json)</option>
+                    </select>
+
+                    <input id="weight-file" type="file" accept=".pth,.json"
+                           class="w-full text-sm text-gray-500 border border-gray-300 rounded-lg
+                                  file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0
+                                  file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700
+                                  hover:file:bg-blue-100 cursor-pointer"/>
+
+                    <button id="btn-upload" onclick="uploadWeights()"
+                            class="w-full flex items-center justify-center gap-2 px-4 py-2.5
+                                   bg-green-500 hover:bg-green-600 text-white font-medium rounded-lg
+                                   shadow transition disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg id="ul-icon" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                        </svg>
+                        <svg id="ul-spin" class="hidden animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+                        </svg>
+                        <span id="ul-text">Upload</span>
+                    </button>
+                </div>
+                <p id="ul-status" class="mt-2 text-sm hidden"></p>
+            </section>
+        </div>
+
+        <!-- Row 2: Client Contributions (full width) -->
+        <section class="bg-white rounded-xl shadow-md p-6">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-3">
+                    <h2 class="text-lg font-semibold text-gray-900">Client Contributions</h2>
+                    <span id="client-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">0 clients</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="clearUploads()" title="Clear all uploads"
+                            class="text-gray-400 hover:text-red-500 transition">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                        </svg>
+                    </button>
+                    <button onclick="refreshUploads()" title="Refresh"
+                            class="text-gray-400 hover:text-blue-600 transition">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <ul id="uploads-list" class="divide-y divide-gray-100 border rounded-lg min-h-[3rem]">
+                <li class="px-4 py-3 text-sm text-gray-400 italic">No models uploaded yet.</li>
+            </ul>
+            <p id="upload-count" class="mt-2 text-xs text-gray-400 text-right">0 file(s)</p>
+        </section>
+
+        <!-- Row 3: Aggregation -->
+        <section class="bg-white rounded-xl shadow-md p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-1">Aggregation</h2>
+            <p class="text-sm text-gray-500 mb-4">Run FedAvg on all uploaded client models to produce a new global model.</p>
+            <button id="btn-agg" onclick="aggregate()"
+                    class="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5
+                           bg-indigo-500 hover:bg-indigo-600 text-white font-medium rounded-lg
+                           shadow transition disabled:opacity-50 disabled:cursor-not-allowed">
+                <svg id="agg-icon" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                </svg>
+                <svg id="agg-spin" class="hidden animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+                </svg>
+                <span id="agg-text">Aggregate Models</span>
+            </button>
+            <p id="agg-status" class="mt-2 text-sm hidden"></p>
+        </section>
+
+        <!-- Row 4: Activity Log -->
+        <section class="bg-white rounded-xl shadow-md p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-lg font-semibold text-gray-900">Activity Log</h2>
+                <button onclick="refreshLogs()" title="Refresh logs"
+                        class="text-gray-400 hover:text-blue-600 transition">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                </button>
+            </div>
+            <div id="log-box" class="bg-gray-50 border rounded-lg p-3 text-xs font-mono text-gray-600 h-32 overflow-y-auto">
+                No activity yet.
+            </div>
+        </section>
+    </main>
+
+    <script>
+    /* ═══════ Helpers ═══════ */
+    function setLoading(btn, icon, spin, text, label) {
+        btn.disabled = true;
+        icon.classList.add('hidden');
+        spin.classList.remove('hidden');
+        text.textContent = label;
+    }
+    function resetBtn(btn, icon, spin, text, label) {
+        btn.disabled = false;
+        spin.classList.add('hidden');
+        icon.classList.remove('hidden');
+        text.textContent = label;
+    }
+
+    /* ═══════ 1. Download Global Model ═══════ */
+    async function downloadModel() {
+        const btn=document.getElementById('btn-download'), icon=document.getElementById('dl-icon'),
+              spin=document.getElementById('dl-spin'), text=document.getElementById('dl-text'),
+              st=document.getElementById('dl-status');
+        setLoading(btn,icon,spin,text,'Downloading…');
+        st.classList.remove('hidden');
+        st.className='mt-2 text-sm text-blue-600'; st.textContent='Fetching model…';
+        try {
+            const res = await fetch('/download-model');
+            if (!res.ok) { const e=await res.json(); throw new Error(e.error); }
+            const blob = await res.blob();
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob); a.download='global_model.pth';
+            document.body.appendChild(a); a.click(); a.remove();
+            st.className='mt-2 text-sm text-green-600'; st.textContent='✅ Downloaded successfully!';
+        } catch(e) {
+            st.className='mt-2 text-sm text-red-600'; st.textContent='❌ '+e.message;
+        } finally { resetBtn(btn,icon,spin,text,'Download Model'); }
+    }
+
+    /* ═══════ 2. Upload Client Weights ═══════ */
+    async function uploadWeights() {
+        const fileInput=document.getElementById('weight-file'),
+              btn=document.getElementById('btn-upload'), icon=document.getElementById('ul-icon'),
+              spin=document.getElementById('ul-spin'), text=document.getElementById('ul-text'),
+              st=document.getElementById('ul-status');
+
+        if (!fileInput.files.length) {
+            st.classList.remove('hidden');
+            st.className='mt-2 text-sm text-yellow-600'; st.textContent='⚠️ Please select a file first.';
+            return;
+        }
+        const file=fileInput.files[0];
+        setLoading(btn,icon,spin,text,'Uploading…');
+        st.classList.remove('hidden');
+        st.className='mt-2 text-sm text-blue-600'; st.textContent='Uploading '+file.name+'…';
+        try {
+            const fd=new FormData(); fd.append('file',file);
+            const res=await fetch('/upload-weights',{method:'POST',body:fd});
+            const data=await res.json();
+            if (!res.ok) throw new Error(data.error);
+            st.className='mt-2 text-sm text-green-600';
+            st.textContent='✅ Saved as '+data.filename+' (Client '+data.client_id+', '+data.size_kb+' KB)';
+            fileInput.value='';
+            refreshUploads();
+        } catch(e) {
+            st.className='mt-2 text-sm text-red-600'; st.textContent='❌ '+e.message;
+        } finally { resetBtn(btn,icon,spin,text,'Upload'); }
+    }
+
+    /* ═══════ 3. Refresh Uploads List ═══════ */
+    async function refreshUploads() {
+        const list=document.getElementById('uploads-list'),
+              count=document.getElementById('upload-count');
+        try {
+            const res=await fetch('/list-uploads');
+            const {uploads}=await res.json();
+            if (!uploads.length) {
+                list.innerHTML='<li class="px-4 py-3 text-sm text-gray-400 italic">No models uploaded yet.</li>';
+                count.textContent='0 file(s)'; return;
+            }
+            list.innerHTML=uploads.map(f => {
+                const ext=f.filename.split('.').pop().toUpperCase();
+                const badge=ext==='PTH'?'bg-orange-100 text-orange-700':'bg-blue-100 text-blue-700';
+                return `<li class="px-4 py-3 flex items-center justify-between text-sm">
+                    <span class="font-medium text-gray-700">${f.filename}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded text-xs font-medium ${badge}">${ext}</span>
+                        <span class="text-xs text-gray-400">${f.size_kb} KB</span>
+                    </div>
+                </li>`;
+            }).join('');
+            count.textContent=uploads.length+' file(s)';
+            // Update client badge
+            document.getElementById('client-badge').textContent=uploads.length+' client'+(uploads.length!==1?'s':'');
+        } catch(e) { console.error(e); }
+    }
+
+    /* ═══════ 4. Aggregate ═══════ */
+    async function aggregate() {
+        const btn=document.getElementById('btn-agg'), icon=document.getElementById('agg-icon'),
+              spin=document.getElementById('agg-spin'), text=document.getElementById('agg-text'),
+              st=document.getElementById('agg-status');
+        setLoading(btn,icon,spin,text,'Aggregating…');
+        st.classList.remove('hidden');
+        st.className='mt-2 text-sm text-blue-600'; st.textContent='Running FedAvg…';
+        try {
+            const res=await fetch('/aggregate',{method:'POST'});
+            const data=await res.json();
+            if (!res.ok) throw new Error(data.error);
+            st.className='mt-2 text-sm text-green-600';
+            st.textContent='✅ '+data.message;
+
+            // Clear uploads after successful aggregation
+            await fetch('/clear-uploads',{method:'POST'});
+            await refreshUploads();
+            await refreshLogs();
+        } catch(e) {
+            st.className='mt-2 text-sm text-red-600'; st.textContent='❌ '+e.message;
+        } finally { resetBtn(btn,icon,spin,text,'Aggregate Models'); }
+    }
+
+    /* ═══════ 5. Clear Uploads ═══════ */
+    async function clearUploads() {
+        if (!confirm('Clear all uploaded client models?')) return;
+        try {
+            const res=await fetch('/clear-uploads',{method:'POST'});
+            const data=await res.json();
+            await refreshUploads();
+            await refreshLogs();
+        } catch(e) { console.error(e); }
+    }
+
+    /* ═══════ 6. Activity Log ═══════ */
+    async function refreshLogs() {
+        const box=document.getElementById('log-box');
+        try {
+            const res=await fetch('/logs');
+            const {logs}=await res.json();
+            if (!logs.length) { box.textContent='No activity yet.'; return; }
+            box.innerHTML=logs.map(l => `<div>${l}</div>`).join('');
+            box.scrollTop=box.scrollHeight;
+        } catch(e) { console.error(e); }
+    }
+
+    // Load data on page load
+    document.addEventListener('DOMContentLoaded', () => {
+        refreshUploads();
+        refreshLogs();
+    });
+    </script>
+</body>
+</html>
