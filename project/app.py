@@ -17,8 +17,6 @@ os.makedirs(MODELS_DIR, exist_ok=True)
 
 # ── Persistent storage files ──
 LOG_FILE = os.path.join(os.path.dirname(__file__), 'activity_log.json')
-HISTORY_FILE = os.path.join(os.path.dirname(__file__), 'aggregation_history.json')
-PREDICTIONS_FILE = os.path.join(os.path.dirname(__file__), 'prediction_history.json')
 
 def _load_json(path, default):
     if os.path.exists(path):
@@ -35,8 +33,6 @@ def _save_json(path, data):
 
 # Load from disk on startup
 activity_log = _load_json(LOG_FILE, [])
-aggregation_history = _load_json(HISTORY_FILE, [])
-prediction_history = _load_json(PREDICTIONS_FILE, [])
 
 def add_log(message):
     ts = datetime.now().strftime('%H:%M:%S')
@@ -78,10 +74,6 @@ def federated():
 @app.route('/predict')
 def predict():
     return render_template('predict.html')
-
-@app.route('/dashboard')
-def dashboard():
-    return render_template('dashboard.html')
 
 
 @app.route('/download-model')
@@ -254,60 +246,13 @@ def aggregate():
     # Save new global model
     torch.save(avg_state, global_path)
 
-    num_clients = len(weight_dicts)
-    num_layers = len(base_keys)
-    model_size_kb = round(os.path.getsize(global_path) / 1024, 1)
-
-    # Record aggregation round with weight stats
-    round_info = {
-        'round': len(aggregation_history) + 1,
-        'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-        'num_clients': num_clients,
-        'num_layers': num_layers,
-        'model_size_kb': model_size_kb,
-        'client_files': uploaded_files,
-        'layer_stats': layer_stats,
-        'weight_drift': weight_drift,
-        'total_drift': round(total_drift, 4),
-        'client_divergence': client_divergence
-    }
-    aggregation_history.append(round_info)
-    _save_json(HISTORY_FILE, aggregation_history)
-
-    add_log(f'Aggregation round {round_info["round"]}: {num_clients} client(s), {num_layers} layers, {model_size_kb} KB, drift={round(total_drift, 4)}.')
+    add_log(f'Aggregation round completed with {len(weight_dicts)} client(s).')
 
     return jsonify({
-        'message': f'Aggregation successful — {num_clients} client model(s) averaged.',
-        'client_count': num_clients,
+        'message': f'Aggregation successful — {len(weight_dicts)} client model(s) averaged.',
+        'client_count': len(weight_dicts),
         'global_model_path': global_path
     }), 200
-
-
-@app.route('/api/dashboard-stats')
-def dashboard_stats():
-    """Return aggregation history and system stats for the dashboard."""
-    # Current model info
-    model_path = os.path.join(MODELS_DIR, 'global_model.pth')
-    model_exists = os.path.exists(model_path)
-    model_size_kb = round(os.path.getsize(model_path) / 1024, 1) if model_exists else 0
-
-    # Count current uploads
-    current_uploads = [f for f in os.listdir(UPLOADS_DIR) if os.path.isfile(os.path.join(UPLOADS_DIR, f))]
-
-    return jsonify({
-        'model_exists': model_exists,
-        'model_size_kb': model_size_kb,
-        'current_uploads': len(current_uploads),
-        'total_rounds': len(aggregation_history),
-        'history': aggregation_history,
-        'logs': activity_log,
-        'predictions': prediction_history,
-        'prediction_summary': {
-            'total': len(prediction_history),
-            'pneumonia': sum(1 for p in prediction_history if str(p.get('label', '')).lower() == 'pneumonia'),
-            'normal': sum(1 for p in prediction_history if str(p.get('label', '')).lower() == 'normal')
-        }
-    })
 
 
 @app.route('/api/log-prediction', methods=['POST'])
@@ -317,23 +262,68 @@ def log_prediction():
     if not data:
         return jsonify({'error': 'No data provided.'}), 400
 
-    entry = {
-        'id': len(prediction_history) + 1,
-        'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-        'label': data.get('label', 'Unknown'),
-        'confidence': data.get('confidence', 0),
-    }
-    prediction_history.append(entry)
-    _save_json(PREDICTIONS_FILE, prediction_history)
-    add_log(f'Prediction #{entry["id"]}: {entry["label"]} ({entry["confidence"]}% confidence).')
+    label = data.get('label', 'Unknown')
+    confidence = data.get('confidence', 0)
+    add_log(f'Prediction: {label} ({confidence}% confidence).')
 
-    return jsonify({'message': 'Prediction logged.', 'entry': entry}), 200
+    return jsonify({'message': 'Prediction logged.'}), 200
+
+@app.route('/api/model-info')
+def model_info():
+    """Return basic metadata about the global model."""
+    path = os.path.join(MODELS_DIR, 'global_model.pth')
+    if not os.path.exists(path):
+        return jsonify({'exists': False})
+    
+    stat = os.stat(path)
+    dt = datetime.fromtimestamp(stat.st_mtime).strftime('%Y-%m-%d %H:%M:%S')
+    size = round(stat.st_size / 1024, 1)
+    return jsonify({
+        'exists': True,
+        'last_updated': dt,
+        'size_kb': size
+    })
 
 
-@app.route('/api/prediction-history')
-def get_prediction_history():
-    """Return last 10 predictions."""
-    return jsonify({'predictions': prediction_history[-10:], 'total': len(prediction_history)})
+@app.route('/api/weight-summary')
+def weight_summary():
+    """Return layer-wise statistics for the current global model."""
+    path = os.path.join(MODELS_DIR, 'global_model.pth')
+    if not os.path.exists(path):
+        return jsonify({'error': 'Global model not found.'}), 404
+    
+    try:
+        state = torch.load(path, map_location='cpu')
+        stats = []
+        # Filter for weight/bias tensors (skip num_batches_tracked etc.)
+        for name, tensor in state.items():
+            if not isinstance(tensor, torch.Tensor) or tensor.numel() == 0:
+                continue
+            if 'num_batches_tracked' in name:
+                continue
+            
+            t = tensor.float()
+            stats.append({
+                'layer': name,
+                'shape': list(t.shape),
+                'mean': round(t.mean().item(), 6),
+                'std': round(t.std().item(), 6),
+                'min': round(t.min().item(), 6),
+                'max': round(t.max().item(), 6)
+            })
+        
+        # Sort by layer name and pick a subset if too large
+        stats.sort(key=lambda x: x['layer'])
+        # Pick first 15 + last 5 layers for a balanced view
+        if len(stats) > 20:
+            display_stats = stats[:15] + [{'layer': '...', 'shape': [], 'mean': '-', 'std': '-', 'min': '-', 'max': '-'}] + stats[-5:]
+        else:
+            display_stats = stats
+            
+        return jsonify({'layers': display_stats, 'count': len(stats)})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

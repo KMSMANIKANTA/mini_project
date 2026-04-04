@@ -19,7 +19,6 @@
                 <a href="/" class="text-gray-500 hover:text-gray-900">Home</a>
                 <a href="/predict" class="text-blue-600">Predict</a>
                 <a href="/federated" class="text-gray-500 hover:text-gray-900">Federated</a>
-                <a href="/dashboard" class="text-gray-500 hover:text-gray-900">Dashboard</a>
             </div>
         </div>
     </nav>
@@ -96,44 +95,8 @@
             </div>
         </div>
 
-        <!-- ══════ RIGHT: Live Dashboard (2/5 width) ══════ -->
+        <!-- ══════ RIGHT: Activity Feed (2/5 width) ══════ -->
         <div class="lg:col-span-2 space-y-6">
-
-            <!-- Summary stats -->
-            <div class="grid grid-cols-3 gap-3">
-                <div class="bg-white rounded-xl shadow-md p-4 text-center">
-                    <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">Total</p>
-                    <p id="stat-total" class="text-2xl font-extrabold text-blue-600">0</p>
-                </div>
-                <div class="bg-white rounded-xl shadow-md p-4 text-center">
-                    <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">Pneumonia</p>
-                    <p id="stat-pneumonia" class="text-2xl font-extrabold text-red-500">0</p>
-                </div>
-                <div class="bg-white rounded-xl shadow-md p-4 text-center">
-                    <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">Normal</p>
-                    <p id="stat-normal" class="text-2xl font-extrabold text-green-600">0</p>
-                </div>
-            </div>
-
-            <!-- Prediction history table -->
-            <div class="bg-white rounded-xl shadow-md p-4">
-                <h2 class="text-sm font-semibold text-gray-900 mb-3">Prediction Log (Last 10)</h2>
-                <div class="overflow-y-auto max-h-[420px]">
-                    <table class="w-full text-sm text-left">
-                        <thead class="bg-gray-50 text-[10px] uppercase text-gray-500 sticky top-0">
-                            <tr>
-                                <th class="px-2 py-2">#</th>
-                                <th class="px-2 py-2">Time</th>
-                                <th class="px-2 py-2">Result</th>
-                                <th class="px-2 py-2">Conf</th>
-                            </tr>
-                        </thead>
-                        <tbody id="history-tbody" class="divide-y divide-gray-100">
-                            <tr><td colspan="4" class="px-2 py-3 text-center text-gray-400 italic text-xs">No predictions yet.</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
 
             <!-- Activity log -->
             <div class="bg-white rounded-xl shadow-md p-4">
@@ -360,8 +323,8 @@
             previewSec.classList.add('hidden');
             thumbGrid.innerHTML = '';
 
-            // Refresh right panel - stats will now be up to date
-            await loadHistory();
+            // Refresh right panel - logs only
+            await loadLogs();
 
         } catch (err) {
             console.error(err);
@@ -374,42 +337,6 @@
             btnText.textContent = 'Run Prediction';
         }
     });
-
-    /* ═══════ Right panel: load prediction history & stats ═══════ */
-    async function loadHistory() {
-        try {
-            // 1. Fetch small batch for history table
-            const resH = await fetch('/api/prediction-history');
-            const {predictions} = await resH.json();
-
-            // 2. Fetch full stats for summary cards
-            const resS = await fetch('/api/dashboard-stats');
-            const d = await resS.json();
-            const ps = d.prediction_summary || {total:0, pneumonia:0, normal:0};
-
-            // Update stats cards
-            document.getElementById('stat-total').textContent = ps.total;
-            document.getElementById('stat-pneumonia').textContent = ps.pneumonia;
-            document.getElementById('stat-normal').textContent = ps.normal;
-
-            // Update history table
-            const tbody = document.getElementById('history-tbody');
-            if (!predictions.length) {
-                tbody.innerHTML = '<tr><td colspan="4" class="px-2 py-3 text-center text-gray-400 italic text-xs">No predictions yet.</td></tr>';
-                return;
-            }
-            tbody.innerHTML = predictions.slice().reverse().map(p => {
-                const isPneu = String(p.label).toLowerCase() === 'pneumonia';
-                const badge = isPneu ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700';
-                return `<tr class="hover:bg-gray-50">
-                    <td class="px-2 py-1.5 text-gray-500 text-xs">${p.id}</td>
-                    <td class="px-2 py-1.5 text-gray-500 text-xs">${p.timestamp.split(' ')[1] || p.timestamp}</td>
-                    <td class="px-2 py-1.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-medium ${badge}">${p.label}</span></td>
-                    <td class="px-2 py-1.5 text-xs text-gray-600">${p.confidence}%</td>
-                </tr>`;
-            }).join('');
-        } catch(e) { console.error('Predict history load error:', e); }
-    }
 
     /* ═══════ Right panel: load activity log ═══════ */
     async function loadLogs() {
@@ -424,12 +351,10 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        loadHistory();
         loadLogs();
-        // Periodic refresh for both logs and history stats
+        // Periodic refresh for logs
         setInterval(() => {
             loadLogs();
-            loadHistory();
         }, 5000);
     });
     </script>
